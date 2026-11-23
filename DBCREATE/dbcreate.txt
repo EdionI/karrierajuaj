@@ -1,0 +1,43 @@
+CREATE DATABASE IF NOT EXISTS `karriera-juaj`
+    CHARACTER SET utf8mb4;
+
+USE `karriera-juaj`;
+
+CREATE TABLE `USER` (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    email VARCHAR(254) NOT NULL UNIQUE,
+    password_hash VARCHAR(255) NOT NULL,
+    role ENUM('user', 'admin') NOT NULL DEFAULT 'user'
+);
+
+CREATE TABLE USER_INFO (
+    user_id INT PRIMARY KEY,
+    name VARCHAR(100) NOT NULL,
+    FOREIGN KEY (user_id) REFERENCES `USER` (id) ON DELETE CASCADE
+);
+
+CREATE TABLE CV (
+    user_id INT PRIMARY KEY,
+    cv_file MEDIUMBLOB NOT NULL,
+    extracted_text TEXT,
+    FOREIGN KEY (user_id) REFERENCES `USER` (id) ON DELETE CASCADE
+);
+
+CREATE TABLE OPENING (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    title VARCHAR(100) NOT NULL,
+    description TEXT NOT NULL,
+    link VARCHAR(2048) NOT NULL,
+    category VARCHAR(100) NOT NULL,
+    source VARCHAR(100) NOT NULL,
+    is_active BOOLEAN NOT NULL DEFAULT TRUE
+);
+
+CREATE TABLE SAVED_JOB (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT NOT NULL,
+    opening_id INT NOT NULL,
+    UNIQUE (user_id, opening_id),
+    FOREIGN KEY (user_id) REFERENCES `USER` (id) ON DELETE CASCADE,
+    FOREIGN KEY (opening_id) REFERENCES OPENING (id) ON DELETE CASCADE
+);
