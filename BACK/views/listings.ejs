@@ -1,0 +1,47 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>My Listings</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+
+    <h1>Marketplace Listings</h1>
+
+    <h2>Available products</h2>
+
+    <% listings.forEach(listing => { %>
+        <div>
+            <h3><%= listing.title %></h3>
+            <p>Price: €<%= listing.price %></p>
+        </div>
+    <% }) %>
+
+    <h2>Add New Listing</h2>
+
+    <form action="/listings" method="POST">
+        <input
+            type="text"
+            name="title"
+            placeholder="Product name"
+            required
+        >
+
+        <input
+            type="number"
+            name="price"
+            placeholder="Price"
+            min="0"
+            step="0.01"
+            required
+        >
+
+        <button type="submit">
+            Add Listing
+        </button>
+    </form>
+
+</body>
+</html>

@@ -1,0 +1,66 @@
+const Openings = require("../models/openingModel");
+
+
+// GET - All active openings
+exports.getAllOpenings = async (req, res) => {
+    try {
+        const openings = await Openings.getAll();
+        res.status(200).json(openings);
+    } catch (error) {
+        console.error("Error fetching openings:", error);
+        res.status(500).json({ error: "Database error" });
+    }
+};
+
+// GET - Opening by ID
+exports.getOpeningById = async (req, res) => {
+    try {
+        const id = Number(req.params.id);
+
+        if (!Number.isInteger(id) || id < 1) {
+            return res.status(400).json({ error: "Invalid ID" });
+        }
+
+        const opening = await Openings.getById(id);
+
+        if (!opening || !opening.is_active) {
+            return res.status(404).json({ error: "Opening not found" });
+        }
+
+        res.status(200).json(opening);
+    } catch (error) {
+        console.error("Error fetching opening:", error);
+        res.status(500).json({ error: "Database error" });
+    }
+};
+
+// POST - Create opening
+exports.createOpening = async (req, res) => {
+    try {
+        const { title, description, link, category, source } = req.body;
+
+        if ([title, description, link, category, source].some(
+            value => typeof value !== "string" || !value.trim()
+        )) {
+            return res.status(400).json({
+                error: "All fields are required"
+            });
+        }
+
+        const id = await Openings.create({
+            title: title.trim(),
+            description: description.trim(),
+            link: link.trim(),
+            category: category.trim(),
+            source: source.trim()
+        });
+
+        res.status(201).json({
+            message: "Opening created successfully",
+            id
+        });
+    } catch (error) {
+        console.error("Error creating opening:", error);
+        res.status(500).json({ error: "Database error" });
+    }
+};
