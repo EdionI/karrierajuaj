@@ -46,9 +46,11 @@ def canonical_job_url(href):
     return canonical if len(canonical) <= 2048 else None
 
 
-class KosovaJobClient(HTTPRedirectHandler):
-    def __init__(self):
+class JobSiteClient(HTTPRedirectHandler):
+    def __init__(self, base_url, hosts):
         super().__init__()
+        self.base_url = base_url
+        self.hosts = hosts
         self.opener = build_opener(self)
         self.robots = None
         self.delay = 1.0
@@ -56,7 +58,7 @@ class KosovaJobClient(HTTPRedirectHandler):
 
     def load_robots(self):
         try:
-            raw = self.fetch(urljoin(BASE_URL, "robots.txt"), max_size=512 * 1024)
+            raw = self.fetch(urljoin(self.base_url, "robots.txt"), max_size=512 * 1024)
         except HTTPError as error:
             if error.code not in {404, 410}:
                 raise
@@ -69,8 +71,8 @@ class KosovaJobClient(HTTPRedirectHandler):
 
     def check_url(self, url):
         parts = urlsplit(url)
-        if parts.scheme != "https" or parts.netloc.lower() not in HOSTS:
-            raise DisallowedPage("URL is outside KosovaJob")
+        if parts.scheme != "https" or parts.netloc.lower() not in self.hosts:
+            raise DisallowedPage("URL is outside the job source")
         if self.robots and not self.robots.can_fetch(url, USER_AGENT):
             raise DisallowedPage("URL is disallowed by robots.txt")
 
@@ -94,6 +96,10 @@ class KosovaJobClient(HTTPRedirectHandler):
         return page
 
 
+def field(element, limit=255):
+    return element.get_text(" ", strip=True)[:limit] if element else None
+
+
 def parse_expiry(tag, attribute):
     if not tag or not tag.get(attribute):
         return None
@@ -115,16 +121,17 @@ def parse_listings(page):
         heading = card.select_one(".jobListTitle")
         title = heading.get_text(" ", strip=True) if heading else anchor.get("aria-label", "").strip()
         if link and title:
-            listings.setdefault(link, (title, parse_expiry(heading, "date")))
+            listings.setdefault(link, (title, parse_expiry(heading, "date"), field(card.select_one(".jobListCity"))))
     return listings
 
 
 def parse_detail(page):
     soup = BeautifulSoup(page, "html.parser", from_encoding="utf-8")
     expires_at = parse_expiry(soup.select_one(".listingAreaTopComp[data]"), "data")
+    metadata = {"location": field(soup.select_one("#mobile_city")), "schedule": field(soup.select_one("#mobile_orar"))}
     body = soup.select_one(".kj-desc #defaultSettingsID, .containerLeftAreDescription .defaultSettings")
     if not body:
-        return "", "", expires_at
+        return "", "", expires_at, metadata
     for element in body.find_all(["script", "style", "noscript", "iframe", "svg"]):
         element.decompose()
     for tag in body.find_all("br"):
@@ -136,29 +143,30 @@ def parse_detail(page):
     description = description.encode("utf-8")[:MAX_DESCRIPTION_BYTES].decode("utf-8", errors="ignore")
     industry = soup.select_one("#mobile_industry")
     category = industry.get_text(" ", strip=True) if industry else ""
-    return description, category, expires_at
+    return description, category, expires_at, metadata
 
 
 def refresh_expiries(client, listings, known, legacy_limit):
     legacy = {}
     for link, openings in known.items():
-        _, card_expiry = listings.get(link, ("", None))
+        title, card_expiry, location = listings.get(link, ("", None, None))
         for opening in openings:
             if not opening["is_active"]:
                 continue
-            if card_expiry and card_expiry != opening["expires_at"]:
-                yield {"id": opening["id"], "expires_at": card_expiry}
-            elif not card_expiry and not opening["expires_at"]:
+            if (card_expiry and card_expiry != opening["expires_at"]) or (location and location != opening.get("location")):
+                yield {"id": opening["id"], "expires_at": card_expiry, "title": title, "location": location}
+            if not opening.get("contract_type") or (not card_expiry and not opening["expires_at"]):
                 legacy.setdefault(link, []).append(opening["id"])
 
     for link, ids in list(legacy.items())[:legacy_limit]:
         try:
-            _, _, expires_at = parse_detail(client.fetch(link))
+            _, _, expires_at, metadata = parse_detail(client.fetch(link))
         except (ScanError, URLError, TimeoutError, OSError) as error:
             LOG.warning("Could not read legacy deadline for %s: %s", link, error)
             expires_at = None
+            metadata = {}
         for opening_id in ids:
-            yield {"id": opening_id, "expires_at": expires_at}
+            yield {"id": opening_id, "expires_at": expires_at, **metadata}
 
 
 def scan(client, known_openings, limit=None, *, dry_run=False):
@@ -172,16 +180,16 @@ def scan(client, known_openings, limit=None, *, dry_run=False):
         link = canonical_job_url(opening["link"])
         if link:
             known.setdefault(link, []).append(opening)
-    pending = [(link, title, expiry) for link, (title, expiry) in listings.items() if link not in known]
+    pending = [(link, *listing) for link, listing in listings.items() if link not in known]
     selected = pending[:limit]
     LOG.info("%d distinct listings, %d known, %d details to check", len(listings), len(listings) - len(pending), len(selected))
 
     if not dry_run:
         yield from refresh_expiries(client, listings, known, LEGACY_EXPIRY_LIMIT if limit is None else 0)
 
-    for link, title, card_expiry in selected:
+    for link, title, card_expiry, location in selected:
         try:
-            description, category, detail_expiry = parse_detail(client.fetch(link))
+            description, category, detail_expiry, metadata = parse_detail(client.fetch(link))
         except HTTPError as error:
             if error.code not in {404, 410}:
                 raise
@@ -194,6 +202,7 @@ def scan(client, known_openings, limit=None, *, dry_run=False):
         if not description:
             LOG.info("Skipping listing without a text description: %s", link)
             continue
+        metadata["location"] = metadata["location"] or location
         yield {
             "title": title[:100],
             "description": description,
@@ -201,6 +210,7 @@ def scan(client, known_openings, limit=None, *, dry_run=False):
             "category": (category or "Uncategorized")[:100],
             "source": "KosovaJob",
             "expires_at": card_expiry or detail_expiry,
+            **metadata,
         }
 
 
@@ -208,7 +218,8 @@ def main():
     logging.basicConfig(level=logging.INFO, format="[%(name)s] %(message)s")
     options = json.load(sys.stdin)
     try:
-        for opening in scan(KosovaJobClient(), options["knownOpenings"], options.get("limit"), dry_run=options.get("dryRun", False)):
+        client = JobSiteClient(BASE_URL, HOSTS)
+        for opening in scan(client, options["knownOpenings"], options.get("limit"), dry_run=options.get("dryRun", False)):
             print(json.dumps(opening), flush=True)
     except (ScanError, URLError, TimeoutError, OSError) as error:
         LOG.error("Scan stopped: %s", error)

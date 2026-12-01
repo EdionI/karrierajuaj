@@ -12,7 +12,8 @@ const authRoutes = require("./routes/authRoutes");
 const userRoutes = require("./routes/userRoutes");
 const cvRoutes = require("./routes/cvRoutes");
 const savedJobRoutes = require("./routes/savedJobRoutes");
-const { startKosovaJobScraper } = require("./services/kosovaJobScraper");
+const openingSearchRoutes = require("./routes/openingSearchRoutes");
+const { startOpeningImports } = require("./services/kosovaJobScraper");
 const { startOpeningExpiry } = require("./services/openingExpiry");
 
 
@@ -44,6 +45,7 @@ app.use("/api/auth", authRoutes);
 app.use("/api/users", userRoutes);
 app.use("/api/cv", cvRoutes);
 app.use("/api/saved-jobs", savedJobRoutes);
+app.use("/api", openingSearchRoutes);
 
 app.use("/api", (error, req, res, next) => {
     if (res.headersSent) {
@@ -63,7 +65,7 @@ app.use("/api", (error, req, res, next) => {
 if (require.main === module) {
     app.listen(PORT, () => {
         console.log(`Server running at http://localhost:${PORT}`);
-        const stopScraper = startKosovaJobScraper();
+        const stopScraper = startOpeningImports();
         const stopOpeningExpiry = startOpeningExpiry();
         for (const [signal, exitCode] of [["SIGINT", 130], ["SIGTERM", 143]]) {
             process.once(signal, () => {

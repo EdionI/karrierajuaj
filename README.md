@@ -6,6 +6,7 @@ The backend uses Express, CommonJS, and the existing MySQL tables in [DBCREATE/d
 
 1. Start your existing MySQL server and check that `BACK/.env` points to the existing database. Use [BACK/.env.example](BACK/.env.example) as a template if you need a new file.
    For a database created before automatic expiration was added, apply [DBCREATE/add_opening_expiry.sql](DBCREATE/add_opening_expiry.sql) once before starting the updated backend.
+   For a database created before saved searches were added, apply [DBCREATE/add_opening_search.sql](DBCREATE/add_opening_search.sql) once after the expiration migration.
 2. Generate a signing secret with `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"` and set `JWT_SECRET` in `BACK/.env`. Keep that file and any real credentials out of version control.
 3. From the repository root, run the commands below. The default server address is `http://localhost:5002`. Point Postman's `baseUrl` at the same port if you set `PORT`.
 
@@ -18,6 +19,8 @@ The backend uses Express, CommonJS, and the existing MySQL tables in [DBCREATE/d
 ## User frontend
 
 Open `http://localhost:5002` after starting the backend. The Albanian interface supports searching and filtering active openings, viewing the original posting, registration and login, saved jobs, profile edits, and private CV uploads and downloads.
+
+The catalog can filter by location, contract type, and work mode. Signed-in users can save the current criteria with **Ruaj kërkimin**. New openings added to the catalog that match a saved search appear under **Njoftimet**. The app shows one notification per posting per account, even when multiple saved searches match.
 
 1. In **CV-ja ime**, upload a PDF or DOCX, then open **Kontrollo tekstin**. The backend extracts selectable text locally. If a document only contains images, enter your skills and experience in the review field. Edit out personal identifiers and save the reviewed text.
 2. In **Përputhjet**, click **Gjej përputhjet**. The server searches all active openings and sends up to six candidates to Gemini. Select **Shiko përputhjen** to see the percentage, requirements supported by your CV, and items to check. Expand **Si u llogarit përqindja** for the evidence and scoring details. When Gemini is unavailable, estimated scores are labeled and requirements are grouped by text overlap with the CV.
@@ -64,6 +67,8 @@ node services/kosovaJobScraper.js --dry-run --limit 2
 
 Run `node services/kosovaJobScraper.js` from `BACK` for an immediate import. The scraper follows `robots.txt`, spaces its requests, and stores descriptions as plain text. It skips postings without a text description, such as image-only ads. It uses KosovaJob’s industry when available and `Uncategorized` otherwise. An import leaves existing openings in place, including jobs that disappear from the homepage.
 
+Portal Pune runs on the same two-hour schedule as a separate import. It reads the active-posting sitemap and displays public listing facts with a link to the original posting. The date shown by Portal Pune is treated as inclusive through that day in Kosovo local time. Use `node services/kosovaJobScraper.js --source portalpune --dry-run --limit 3` to preview a scan, or set `PORTALPUNE_SCRAPER_ENABLED=false` to disable its automatic scans. The importers leave location, contract type, or work mode blank when the source provides no usable value.
+
 ## Endpoints
 
 Job postings may have an optional `expires_at` deadline in Kosovo local time (`YYYY-MM-DD HH:mm:ss`). The scraper reads this value from KosovaJob and fills missing deadlines on older imports as it revisits them. A background check marks expired postings inactive at startup and every minute. API requests filter out expired postings as soon as the deadline passes, including in saved jobs and recommendations. Rows with no recorded deadline remain eligible according to their active status.
@@ -87,7 +92,12 @@ Send JSON for the listed request bodies, except for CV uploads. Protected reques
 | DELETE | `/api/saved-jobs/:openingId` | Signed in | `204` |
 | GET | `/api/openings` | Public | `200` with active openings |
 | GET | `/api/openings/:id` | Public | `200` with one active opening |
-| POST | `/api/openings` | Admin | `title`, `description`, `link`, `category`, `source` and optional `expires_at` → `201` with the created ID |
+| POST | `/api/openings` | Admin | `title`, `description`, `link`, `category`, `source` and optional `expires_at`, `location`, `contract_type`, `work_mode` → `201` with the created ID |
+| GET | `/api/saved-searches` | Signed in | Saved search criteria for the current account |
+| POST | `/api/saved-searches` | Signed in | `query_text`, `category`, `location`, `contract_type` and `work_mode` are optional |
+| DELETE | `/api/saved-searches/:id` | Signed in | Removes a search from the current account |
+| GET | `/api/job-alerts` | Signed in | New matching postings and the unread count |
+| PUT | `/api/job-alerts/:id/read` | Signed in | Marks the alert for the given opening as read |
 | POST | `/api/openings/matches` | Signed in | Empty JSON object searches all active openings. Optional `opening_ids` limits analysis to a supplied list of up to six IDs. Returns `200` with ranked percentages, per-match scoring breakdowns, analysis method, and the number of openings checked. |
 | POST | `/api/openings/:id/assistant` | Signed in | `task` (`summary`, `interview`, `cv-advice`, or `cover-letter`) and optional `background`, `use_cv`, `language`, and `tone` → `200` with text generated by Gemini |
 

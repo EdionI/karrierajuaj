@@ -13,7 +13,29 @@ const Openings = require("../models/openingModel");
 
 const scanInterval = 2 * 60 * 60 * 1000;
 const scanTimeout = 30 * 60 * 1000;
-const scriptPath = path.join(backendPath, "scrapers", "kosovajob.py");
+const sources = {
+    kosovajob: { host: "kosovajob.com", label: "KosovaJob", flag: "KOSOVAJOB_SCRAPER_ENABLED" },
+    portalpune: { host: "portalpune.com", label: "Portal Pune", flag: "PORTALPUNE_SCRAPER_ENABLED" }
+};
+const contractLabels = {
+    "full time": "full_time", "orar i plote": "full_time", "me orar te plote": "full_time",
+    "part time": "part_time", "orar i pjesshem": "part_time", "me orar te pjesshem": "part_time",
+    "permanent": "permanent", "kohe e pacaktuar": "permanent", "me kohe te pacaktuar": "permanent",
+    "fixed term": "fixed_term", "temporary": "fixed_term", "kohe e caktuar": "fixed_term", "me kohe te caktuar": "fixed_term",
+    "internship": "internship", "praktike": "internship", "freelance": "freelance"
+};
+
+const normalized = (value = "") => value.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[-_]+/g, " ").trim();
+
+function openingMetadata({ schedule, ...opening }) {
+    const contract = normalized(schedule ?? "");
+    const label = [contract, opening.location, opening.title].map(value => normalized(value ?? "")).join(" ");
+    let work_mode = null;
+    if (/\b(?:hybrid|hibrid)\b/.test(label)) work_mode = "hybrid";
+    else if (/\b(?:remote|work from home|nga distanca|ne distance)\b/.test(label)) work_mode = "remote";
+    else if (/\b(?:on site|onsite|ne zyre)\b/.test(label)) work_mode = "onsite";
+    return { ...opening, contract_type: Object.hasOwn(contractLabels, contract) ? contractLabels[contract] : null, work_mode };
+}
 
 function getPythonCommand() {
     if (process.env.KOSOVAJOB_PYTHON) {
@@ -32,8 +54,9 @@ function getPythonCommand() {
     return isWindows ? ["py", "-3"] : ["python3"];
 }
 
-async function scrapeOpenings(knownOpenings, { dryRun, limit, signal }, connection) {
+async function scrapeOpenings(source, knownOpenings, { dryRun, limit, signal }, connection) {
     const [executable, ...args] = getPythonCommand();
+    const scriptPath = path.join(backendPath, "scrapers", source + ".py");
     const child = spawn(executable, [...args, scriptPath], {
         stdio: ["pipe", "pipe", "inherit"],
         env: { ...process.env, DB_PASSWORD: undefined, JWT_SECRET: undefined, GEMINI_API_KEY: undefined },
@@ -53,9 +76,9 @@ async function scrapeOpenings(knownOpenings, { dryRun, limit, signal }, connecti
     try {
         child.stdin.end(JSON.stringify({ knownOpenings, limit, dryRun }));
         for await (const line of lines) {
-            const opening = JSON.parse(line);
+            const opening = openingMetadata(JSON.parse(line));
             if (opening.id !== undefined) {
-                if (!dryRun) await Openings.updateKosovaJobExpiry(opening, connection);
+                if (!dryRun) await Openings.updateImportedOpening(opening, connection);
                 continue;
             }
             found += 1;
@@ -68,7 +91,7 @@ async function scrapeOpenings(knownOpenings, { dryRun, limit, signal }, connecti
             const reason = processError?.message || exitSignal || `exit code ${code}`;
             throw new Error(`Python scan stopped after inserting ${added} openings: ${reason}`);
         }
-        console.log(`[KosovaJob] ${dryRun ? `${found} openings ready to import (dry run)` : `${added} openings added`}`);
+        console.log(`[${sources[source].label}] ${dryRun ? `${found} openings ready to import (dry run)` : `${added} openings added`}`);
     } finally {
         lines.close();
         if (child.exitCode === null && child.signalCode === null) {
@@ -78,18 +101,18 @@ async function scrapeOpenings(knownOpenings, { dryRun, limit, signal }, connecti
     }
 }
 
-async function scanKosovaJob(options = {}) {
-    const ran = await Openings.withKosovaJobLock(async connection => {
-        const knownOpenings = await Openings.getKosovaJobOpenings(connection);
-        await scrapeOpenings(knownOpenings, options, connection);
+async function scanSource(source, options = {}) {
+    const ran = await Openings.withSourceLock(source, async connection => {
+        const knownOpenings = await Openings.getSourceOpenings(sources[source].host, connection);
+        await scrapeOpenings(source, knownOpenings, options, connection);
     });
     if (!ran) {
-        console.log("[KosovaJob] Another scan already holds the lock");
+        console.log(`[${sources[source].label}] Another scan already holds the lock`);
     }
 }
 
-function startKosovaJobScraper() {
-    if (process.env.KOSOVAJOB_SCRAPER_ENABLED === "false") {
+function startSource(source) {
+    if (process.env[sources[source].flag] === "false") {
         return () => {};
     }
 
@@ -101,10 +124,10 @@ function startKosovaJobScraper() {
 
         activeScan = new AbortController();
         try {
-            await scanKosovaJob({ signal: activeScan.signal });
+            await scanSource(source, { signal: activeScan.signal });
         } catch (error) {
             if (!activeScan.signal.aborted) {
-                console.error(`[KosovaJob] ${error.message}`);
+                console.error(`[${sources[source].label}] ${error.message}`);
             }
         } finally {
             activeScan = null;
@@ -119,6 +142,11 @@ function startKosovaJobScraper() {
     };
 }
 
+function startOpeningImports() {
+    const stop = Object.keys(sources).map(startSource);
+    return () => stop.forEach(callback => callback());
+}
+
 if (require.main === module) {
     const db = require("../config/db");
 
@@ -126,20 +154,22 @@ if (require.main === module) {
         const { values } = parseArgs({
             options: {
                 "dry-run": { type: "boolean" },
-                limit: { type: "string" }
+                limit: { type: "string" },
+                source: { type: "string", default: "kosovajob" }
             }
         });
         const limit = values.limit === undefined ? undefined : Number(values.limit);
         if (limit !== undefined && (!Number.isSafeInteger(limit) || limit < 1)) {
             throw new Error("--limit must be a positive integer");
         }
-        await scanKosovaJob({ dryRun: values["dry-run"], limit });
+        if (!Object.hasOwn(sources, values.source)) throw new Error("--source must be kosovajob or portalpune");
+        await scanSource(values.source, { dryRun: values["dry-run"], limit });
     }
 
     main().catch(error => {
-        console.error(`[KosovaJob] ${error.message}`);
+        console.error(`[Opening import] ${error.message}`);
         process.exitCode = 1;
     }).finally(() => db.end());
 }
 
-module.exports = { startKosovaJobScraper };
+module.exports = { startOpeningImports };

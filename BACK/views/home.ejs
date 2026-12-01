@@ -10,6 +10,8 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="/css/careers.css">
+    <script src="/js/openingSearch.js" defer></script>
+    <script src="/js/openingAlerts.js" defer></script>
     <script src="/js/careerMatches.js" defer></script>
     <script src="/js/careers.js" defer></script>
 </head>
@@ -46,6 +48,7 @@
                 <a href="#shpalljet" data-nav="home"><svg class="icon"><use href="#i-briefcase"/></svg>Shpalljet</a>
                 <a href="#perputhjet" data-nav="matches"><svg class="icon"><use href="#i-sparkle"/></svg>Përputhjet</a>
                 <a href="#te-ruajturat" data-nav="saved"><svg class="icon"><use href="#i-bookmark"/></svg>Të ruajturat <span class="nav-count" id="saved-count" hidden></span></a>
+                <a href="#njoftimet" data-nav="alerts"><svg class="icon"><use href="#i-clock"/></svg>Njoftimet <span class="nav-count" id="alert-count" hidden></span></a>
                 <a href="#asistenti" data-nav="assistant"><svg class="icon"><use href="#i-file"/></svg>Aplikimi</a>
             </nav>
             <div class="header-actions">
@@ -87,6 +90,12 @@
                         <label class="select-wrap sort-select"><span class="sr-only">Renditja</span><select id="sort-filter"><option value="newest">Më të rejat</option><option value="oldest">Më të vjetrat</option><option value="title">Titulli A–Z</option><option value="match">Përputhja me CV-në</option></select><svg class="icon chevron"><use href="#i-chevron"/></svg></label>
                     </div>
                 </div>
+                <div class="opening-filters" aria-label="Filtrat e shpalljeve">
+                    <label>Vendndodhja<input id="location-filter" type="search" maxlength="255" placeholder="P.sh. Prishtinë"></label>
+                    <label>Lloji i kontratës<select id="contract-filter"><option value="">Të gjitha llojet</option></select></label>
+                    <label>Mënyra e punës<select id="work-mode-filter"><option value="">Të gjitha mënyrat</option></select></label>
+                    <button class="button button-outline" id="save-search" type="button"><svg class="icon"><use href="#i-bookmark"/></svg> Ruaj kërkimin</button>
+                </div>
                 <div class="openings-grid">
                     <div>
                         <div id="job-list" class="job-list" aria-busy="true">
@@ -113,6 +122,24 @@
         <section class="subview" data-view="saved" hidden aria-labelledby="saved-title">
             <div class="page-heading"><span class="heading-icon"><svg class="icon"><use href="#i-bookmark"/></svg></span><h1 id="saved-title" tabindex="-1">Shpalljet e ruajtura</h1><p>Kthehuni te mundësitë që ju interesojnë.</p></div>
             <div class="job-list saved-list" id="saved-list"></div>
+        </section>
+
+        <section class="subview" data-view="alerts" hidden aria-labelledby="alerts-title">
+            <div class="page-heading"><span class="heading-icon"><svg class="icon"><use href="#i-clock"/></svg></span><h1 id="alerts-title" tabindex="-1">Kërkimet dhe njoftimet</h1><p>Shpalljet e reja që përputhen me kërkimet tuaja të ruajtura.</p></div>
+            <div id="alerts-gate" class="panel empty-state">
+                <button type="button" class="button button-primary" data-login>Hyr në llogari</button>
+            </div>
+            <div id="alerts-panels" class="dashboard-grid" hidden>
+                <section class="panel stack">
+                    <h2>Kërkimet e ruajtura</h2>
+                    <div id="saved-search-list" class="alert-list" aria-live="polite"></div>
+                    <a class="button button-outline" href="#shpalljet">Shfleto shpalljet</a>
+                </section>
+                <section class="panel stack">
+                    <h2>Njoftimet e shpalljeve</h2>
+                    <div id="job-alert-list" class="alert-list" aria-live="polite"></div>
+                </section>
+            </div>
         </section>
 
         <section class="subview" data-view="matches" hidden aria-labelledby="matching-title">
@@ -255,6 +282,7 @@
         <p id="detail-source" class="job-source"></p>
         <h2 id="detail-title"></h2>
         <p id="detail-category" class="tag" hidden></p>
+        <p id="detail-facts" class="job-facts" hidden></p>
         <div id="detail-description" class="prose" tabindex="0"></div>
         <div class="inline-actions detail-actions">
             <a id="detail-link" class="button button-primary" target="_blank" rel="noopener noreferrer" hidden>Hap shpalljen origjinale <svg class="icon"><use href="#i-external"/></svg></a>
@@ -274,7 +302,7 @@
                 <p class="job-source"></p>
                 <h3><button type="button" class="job-title"></button></h3>
                 <p class="job-preview" hidden></p>
-                <div class="job-meta"><span class="tag"></span><span class="tag match-score" hidden></span><span class="job-date" hidden><svg class="icon"><use href="#i-clock"/></svg><span></span></span></div>
+                <div class="job-meta"><span class="tag"></span><span class="job-facts" hidden></span><span class="tag match-score" hidden></span><span class="job-date" hidden><svg class="icon"><use href="#i-clock"/></svg><span></span></span></div>
             </div>
             <button type="button" class="icon-button bookmark-button" aria-pressed="false"><svg class="icon"><use href="#i-bookmark"/></svg></button>
         </article>

@@ -1,12 +1,40 @@
 
 const { createHash } = require("node:crypto");
 const db = require("../config/db");
+const { publishAlerts } = require("./openingSearchModel");
 const { activeOpeningCondition, kosovoDateTime } = require("../utils/openingExpiry");
 
 const database = (process.env.DB_NAME || "").toLowerCase();
-const kosovaJobLock = `karriera:kosovajob:${createHash("sha256").update(database).digest("hex").slice(0, 32)}`;
+const databaseLockKey = createHash("sha256").update(database).digest("hex").slice(0, 32);
 
-const publicColumns = "id, title, description, link, category, source, is_active, created_at, updated_at, CAST(expires_at AS CHAR) AS expires_at";
+const publicColumns = `id, title, description, link, category, source, location, contract_type, work_mode,
+    is_active, created_at, updated_at, CAST(expires_at AS CHAR) AS expires_at`;
+
+async function publish(connection, opening, skipExisting = false) {
+    const { title, description, link, category, source, location = null, contract_type = null,
+        work_mode = null, expires_at = null } = opening;
+    const active = !expires_at || expires_at > kosovoDateTime();
+    const params = [title, description, link, category, source, location, contract_type, work_mode, expires_at, active];
+    const values = skipExisting
+        ? "SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM OPENING WHERE link = ?)"
+        : "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+    if (skipExisting) params.push(link);
+
+    await connection.beginTransaction();
+    try {
+        const [result] = await connection.execute(
+            `INSERT INTO OPENING (title, description, link, category, source, location, contract_type, work_mode, expires_at, is_active)
+             ${values}`,
+            params
+        );
+        if (result.affectedRows && active) await publishAlerts(connection, result.insertId, opening);
+        await connection.commit();
+        return result.affectedRows ? result.insertId : null;
+    } catch (error) {
+        await connection.rollback();
+        throw error;
+    }
+}
 
 const Openings = {
 
@@ -45,33 +73,23 @@ const Openings = {
 
     // Create a new job opening
     create: async (openingData) => {
-        const {
-            title,
-            description,
-            link,
-            category,
-            source,
-            expires_at = null
-        } = openingData;
-
-        const [result] = await db.execute(
-            `INSERT INTO OPENING
-             (title, description, link, category, source, expires_at, is_active)
-             VALUES (?, ?, ?, ?, ?, ?, ?)`,
-            [title, description, link, category, source, expires_at, !expires_at || expires_at > kosovoDateTime()]
-        );
-
-        return result.insertId;
+        const connection = await db.getConnection();
+        try {
+            return await publish(connection, openingData);
+        } finally {
+            connection.release();
+        }
     },
 
-    withKosovaJobLock: async (scan) => {
+    withSourceLock: async (source, scan) => {
         const connection = await db.getConnection();
+        const lock = `karriera:${source}:${databaseLockKey}`;
         let locked = false;
 
         try {
-            const [[{ acquired }]] = await connection.execute("SELECT GET_LOCK(?, 0) AS acquired", [kosovaJobLock]);
+            const [[{ acquired }]] = await connection.execute("SELECT GET_LOCK(?, 0) AS acquired", [lock]);
             if (acquired === null) {
-                throw new Error("Could not acquire the KosovaJob scan lock");
+                throw new Error("Could not acquire the source scan lock");
             }
             if (acquired !== 1) {
                 return false;
@@ -83,7 +101,7 @@ const Openings = {
         } finally {
             try {
                 if (locked) {
-                    await connection.execute("SELECT RELEASE_LOCK(?)", [kosovaJobLock]);
+                await connection.execute("SELECT RELEASE_LOCK(?)", [lock]);
                 }
             } catch (error) {
                 connection.destroy();
@@ -94,38 +112,30 @@ const Openings = {
         }
     },
 
-    getKosovaJobOpenings: async (connection) => {
+    getSourceOpenings: async (host, connection) => {
         const [rows] = await connection.execute(
-            `SELECT id, link, is_active, CAST(expires_at AS CHAR) AS expires_at
+            `SELECT id, link, is_active, location, contract_type, work_mode, CAST(expires_at AS CHAR) AS expires_at
              FROM OPENING
              WHERE link LIKE ? OR link LIKE ? OR link LIKE ? OR link LIKE ?
              ORDER BY expiry_checked_at, id`,
-            ["https://kosovajob.com/%", "https://www.kosovajob.com/%",
-                "http://kosovajob.com/%", "http://www.kosovajob.com/%"]
+            ["https://", "https://www.", "http://", "http://www."].map(prefix => `${prefix}${host}/%`)
         );
 
         return rows;
     },
 
-    updateKosovaJobExpiry: async ({ id, expires_at }, connection) => {
+    updateImportedOpening: async ({ id, expires_at = null, location = null, contract_type = null, work_mode = null }, connection) => {
         await connection.execute(
             `UPDATE OPENING
-             SET expires_at = COALESCE(?, expires_at), expiry_checked_at = CURRENT_TIMESTAMP
+             SET expires_at = COALESCE(?, expires_at), location = COALESCE(?, location),
+                 contract_type = COALESCE(?, contract_type), work_mode = COALESCE(?, work_mode),
+                 expiry_checked_at = CURRENT_TIMESTAMP
              WHERE id = ? AND is_active = TRUE`,
-            [expires_at, id]
+            [expires_at, location, contract_type, work_mode, id]
         );
     },
 
-    createIfLinkMissing: async ({ title, description, link, category, source, expires_at = null }, connection) => {
-        const [result] = await connection.execute(
-            `INSERT INTO OPENING (title, description, link, category, source, expires_at, is_active)
-             SELECT ?, ?, ?, ?, ?, ?, ?
-             WHERE NOT EXISTS (SELECT 1 FROM OPENING WHERE link = ?)`,
-            [title, description, link, category, source, expires_at, !expires_at || expires_at > kosovoDateTime(), link]
-        );
-
-        return result.affectedRows > 0;
-    },
+    createIfLinkMissing: async (opening, connection) => Boolean(await publish(connection, opening, true)),
 
     deactivateExpired: async () => {
         const [result] = await db.execute(

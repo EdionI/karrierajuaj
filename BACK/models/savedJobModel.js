@@ -5,7 +5,8 @@ const SavedJobs = {
     getByUserId: async (user_id) => {
         const [rows] = await db.execute(
             `SELECT saved.id, saved.user_id, saved.opening_id,
-                    opening.title, opening.category, opening.source, opening.link
+                    opening.title, opening.category, opening.source, opening.link, opening.location,
+                    opening.contract_type, opening.work_mode
              FROM SAVED_JOB AS saved
              JOIN OPENING AS opening ON opening.id = saved.opening_id
              WHERE saved.user_id = ? AND ${activeOpeningCondition}

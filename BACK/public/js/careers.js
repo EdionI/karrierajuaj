@@ -100,7 +100,7 @@ function normalize(value = "") {
 
 function setView() {
     const hash = window.location.hash;
-    state.view = ({ "#te-ruajturat": "saved", "#perputhjet": "matches", "#asistenti": "assistant", "#profili": "profile" })[hash] || "home";
+    state.view = ({ "#te-ruajturat": "saved", "#njoftimet": "alerts", "#perputhjet": "matches", "#asistenti": "assistant", "#profili": "profile" })[hash] || "home";
     for (const view of views) view.hidden = view.dataset.view !== state.view;
     for (const link of document.querySelectorAll("[data-nav]")) {
         if (link.dataset.nav === state.view) link.setAttribute("aria-current", "page");
@@ -108,6 +108,10 @@ function setView() {
     }
 
     if (state.view === "saved") renderSaved();
+    if (state.view === "alerts") {
+        void refreshSavedSearches();
+        void refreshOpeningAlerts();
+    }
     if (state.view === "matches") renderMatchProgress();
     if (["profile", "matches"].includes(state.view) && state.profile) void refreshCv();
 
@@ -115,7 +119,7 @@ function setView() {
         get("shpalljet").scrollIntoView();
     } else if (state.view !== "home" || hash === "#ballina") {
         window.scrollTo({ top: 0, behavior: "instant" });
-        const heading = { saved: "saved-title", matches: "matching-title", assistant: "assistant-title", profile: "profile-title" }[state.view];
+        const heading = { saved: "saved-title", alerts: "alerts-title", matches: "matching-title", assistant: "assistant-title", profile: "profile-title" }[state.view];
         if (heading) get(heading).focus({ preventScroll: true });
     }
 }
@@ -170,6 +174,9 @@ function jobCard(job) {
     card.querySelector(".job-icon use").setAttribute("href", `#i-${icon}`);
     card.querySelector(".job-source").textContent = job.source;
     card.querySelector(".tag").textContent = job.category;
+    const facts = card.querySelector(".job-facts");
+    facts.textContent = jobFacts(job);
+    facts.hidden = !facts.textContent;
     const score = matchScore(id);
     if (score !== null) {
         const scoreTag = card.querySelector(".match-score");
@@ -212,26 +219,22 @@ function renderJobs() {
         return;
     }
 
-    const category = get("category-filter").value;
-    const terms = normalize(state.query).split(/\s+/).filter(Boolean);
+    const criteria = openingCriteria();
+    const hasFilters = Object.values(criteria).some(Boolean);
     const sort = get("sort-filter").value;
-    const matches = state.jobs.filter(job => {
-        const text = normalize(`${job.title} ${job.category} ${job.source} ${job.description}`);
-        return (!category || job.category === category) && terms.every(term => text.includes(term));
-    });
+    const matches = state.jobs.filter(job => OpeningSearch.matchesOpening(job, criteria));
     if (sort === "oldest") matches.reverse();
     if (sort === "title") matches.sort((a, b) => a.title.localeCompare(b.title, "sq"));
     if (sort === "match") matches.sort((a, b) => (matchScore(b.id) ?? -1) - (matchScore(a.id) ?? -1));
 
     const label = matches.length === 1 ? "1 shpallje" : `${numberFormatter.format(matches.length)} shpallje`;
-    count.textContent = state.query ? `${label} për “${state.query}”` : `${label}${category ? " në këtë kategori" : " aktive"}`;
+    count.textContent = state.query ? `${label} për “${state.query}”` : `${label}${hasFilters ? " me këta filtra" : " aktive"}`;
     more.hidden = matches.length <= state.visible;
 
     if (!matches.length) {
-        const hasFilters = Boolean(state.query || category);
         const panel = hasFilters
             ? emptyState("Asnjë rezultat", "Provoni një fjalë tjetër ose hiqni filtrat.", "Pastro filtrat", () => {
-                get("category-filter").value = "";
+                for (const id of Object.values(openingFilterFields)) get(id).value = "";
                 searchFor("");
             })
             : emptyState("S’ka shpallje aktive", "Mundësitë e reja do të shfaqen këtu.");
@@ -249,6 +252,7 @@ function setOpeningOptions() {
     for (const job of state.jobs) categories.set(job.category, (categories.get(job.category) || 0) + 1);
 
     const categorySelect = get("category-filter");
+    const selectedCategory = categorySelect.value;
     const assistantSelect = get("assistant-opening");
     categorySelect.length = 1;
     assistantSelect.length = 1;
@@ -259,6 +263,8 @@ function setOpeningOptions() {
     for (const name of [...categories.keys()].sort((a, b) => a.localeCompare(b, "sq"))) {
         categorySelect.add(new Option(name, name));
     }
+    if (selectedCategory && !categories.has(selectedCategory)) categorySelect.add(new Option(selectedCategory, selectedCategory));
+    categorySelect.value = selectedCategory;
     for (const job of state.jobs) assistantSelect.add(new Option(job.title, job.id));
     if ([...assistantSelect.options].some(option => option.value === previousOpening)) assistantSelect.value = previousOpening;
 
@@ -376,6 +382,8 @@ function renderDetail(job, message = "") {
     get("detail-source").textContent = job.source;
     get("detail-category").textContent = job.category;
     get("detail-category").hidden = !job.category;
+    get("detail-facts").textContent = jobFacts(job);
+    get("detail-facts").hidden = !get("detail-facts").textContent;
     get("detail-description").textContent = message || job.description || "Përshkrimi nuk është i disponueshëm.";
     get("detail-description").scrollTop = 0;
     get("detail-save").dataset.bookmarkId = job.opening_id ?? job.id;
@@ -457,6 +465,7 @@ function renderAccount() {
     get("profile-email").value = profile?.email ?? "";
     renderSaved();
     renderMatchProgress();
+    renderOpeningSearchAccess();
 }
 
 function clearAssistant() {
@@ -501,6 +510,8 @@ async function loadSession() {
         if (token !== state.token) return;
         state.profile = profile;
         renderAccount();
+        if (state.view === "alerts") void refreshSavedSearches();
+        void refreshOpeningAlerts();
         await refreshSaved();
         void refreshCv();
     } catch (error) {
@@ -852,8 +863,8 @@ get("search-form").addEventListener("submit", event => {
 get("search-input").addEventListener("search", event => {
     if (!event.target.value && state.query) searchFor("");
 });
-for (const id of ["category-filter", "sort-filter"]) {
-    get(id).addEventListener("change", () => {
+for (const id of [...Object.values(openingFilterFields), "sort-filter"]) {
+    get(id).addEventListener(id === "location-filter" ? "input" : "change", () => {
         state.visible = pageSize;
         renderJobs();
         if (id === "sort-filter" && get(id).value === "match" && !matching.report?.matches.length) {
@@ -913,6 +924,7 @@ get("delete-cv-dialog").addEventListener("close", event => {
 });
 
 bindMatching();
+bindOpeningAlerts();
 setView();
 void loadJobs();
 void loadSession();
