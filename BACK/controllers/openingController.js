@@ -1,4 +1,6 @@
 const Openings = require("../models/openingModel");
+const { isOpeningLink } = require("../utils/validation");
+const { parseOpeningExpiry } = require("../utils/openingExpiry");
 
 
 // GET - All active openings
@@ -21,9 +23,9 @@ exports.getOpeningById = async (req, res) => {
             return res.status(400).json({ error: "Invalid ID" });
         }
 
-        const opening = await Openings.getById(id);
+        const opening = await Openings.getActiveById(id);
 
-        if (!opening || !opening.is_active) {
+        if (!opening) {
             return res.status(404).json({ error: "Opening not found" });
         }
 
@@ -37,7 +39,7 @@ exports.getOpeningById = async (req, res) => {
 // POST - Create opening
 exports.createOpening = async (req, res) => {
     try {
-        const { title, description, link, category, source } = req.body;
+        const { title, description, link, category, source, expires_at } = req.body || {};
 
         if ([title, description, link, category, source].some(
             value => typeof value !== "string" || !value.trim()
@@ -46,13 +48,21 @@ exports.createOpening = async (req, res) => {
                 error: "All fields are required"
             });
         }
+        if (!isOpeningLink(link.trim())) {
+            return res.status(400).json({ error: "Use an HTTP or HTTPS link to a job posting" });
+        }
+        const expiry = parseOpeningExpiry(expires_at);
+        if (expires_at != null && expiry === null) {
+            return res.status(400).json({ error: "Use YYYY-MM-DD HH:mm:ss in Kosovo local time for expires_at" });
+        }
 
         const id = await Openings.create({
             title: title.trim(),
             description: description.trim(),
             link: link.trim(),
             category: category.trim(),
-            source: source.trim()
+            source: source.trim(),
+            expires_at: expiry
         });
 
         res.status(201).json({

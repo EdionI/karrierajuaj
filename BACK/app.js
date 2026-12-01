@@ -1,15 +1,19 @@
 
-require("dotenv").config();
+const path = require("path");
+require("dotenv").config({ path: path.join(__dirname, ".env"), quiet: true });
 
 const express = require("express");
-const path = require("path");
 const app = express();
-const PORT = 5002;
-
-const db = require("./config/db");
+const PORT = process.env.PORT || 5002;
 
 const openingRoutes = require("./routes/openingRoutes");
 const listingRoutes = require("./routes/listingRoutes");
+const authRoutes = require("./routes/authRoutes");
+const userRoutes = require("./routes/userRoutes");
+const cvRoutes = require("./routes/cvRoutes");
+const savedJobRoutes = require("./routes/savedJobRoutes");
+const { startKosovaJobScraper } = require("./services/kosovaJobScraper");
+const { startOpeningExpiry } = require("./services/openingExpiry");
 
 
 
@@ -29,19 +33,46 @@ app.use(express.urlencoded({ extended: true }));
 
 // Homepage
 app.get("/", (req, res) => {
-    res.render("home", {
-        title: "Karrierajuaj",
-        message: "Node.js + Express + EJS is working!"
-    });
+    res.set("Content-Security-Policy", "default-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");
+    res.render("home");
 });
 
-
-console.log("Router type:", typeof listingRoutes);
 
 app.use("/listings", listingRoutes);
 app.use("/api/openings", openingRoutes);
+app.use("/api/auth", authRoutes);
+app.use("/api/users", userRoutes);
+app.use("/api/cv", cvRoutes);
+app.use("/api/saved-jobs", savedJobRoutes);
 
-// Start server
-app.listen(PORT, () => {
-    console.log(`Server running at http://localhost:${PORT}`);
+app.use("/api", (error, req, res, next) => {
+    if (res.headersSent) {
+        return next(error);
+    }
+    if (error.type === "entity.parse.failed") {
+        return res.status(400).json({ error: "Invalid request body" });
+    }
+    if (error.type === "entity.too.large") {
+        return res.status(413).json({ error: "Request body is too large" });
+    }
+
+    console.error("API error", error.code || error.name);
+    return res.status(500).json({ error: "Internal server error" });
 });
+
+if (require.main === module) {
+    app.listen(PORT, () => {
+        console.log(`Server running at http://localhost:${PORT}`);
+        const stopScraper = startKosovaJobScraper();
+        const stopOpeningExpiry = startOpeningExpiry();
+        for (const [signal, exitCode] of [["SIGINT", 130], ["SIGTERM", 143]]) {
+            process.once(signal, () => {
+                stopScraper();
+                stopOpeningExpiry();
+                process.exit(exitCode);
+            });
+        }
+    });
+}
+
+module.exports = app;

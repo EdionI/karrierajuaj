@@ -1,18 +1,284 @@
-
 <!DOCTYPE html>
-<html lang="en">
+<html lang="sq">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title><%= title %></title>
-    <link rel="stylesheet" href="/css/style.css">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f8faf7">
+    <meta name="description" content="Gjeni shpallje pune në Kosovë dhe përgatituni për aplikimin tuaj me Karriera Juaj.">
+    <title>Karriera Juaj | Gjeni punën që ju përshtatet</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/css/careers.css">
+    <script src="/js/careerMatches.js" defer></script>
+    <script src="/js/careers.js" defer></script>
 </head>
 <body>
-    <h1><%= title %></h1>
-    <p><%= message %></p>
+    <svg class="icon-library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <symbol id="i-briefcase" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="3"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 12a21 21 0 0 0 18 0m-9 1v3"/></symbol>
+        <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/></symbol>
+        <symbol id="i-bookmark" viewBox="0 0 24 24"><path d="M6 4h12a1 1 0 0 1 1 1v15l-7-4-7 4V5a1 1 0 0 1 1-1Z"/></symbol>
+        <symbol id="i-sparkle" viewBox="0 0 24 24"><path d="M12 2.5 14.3 9l6.7 2.5-6.7 2.5L12 21l-2.3-7L3 11.5 9.7 9zM20 2v5m-2.5-2.5h5"/></symbol>
+        <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h15m-6-6 6 6-6 6"/></symbol>
+        <symbol id="i-external" viewBox="0 0 24 24"><path d="M14 4h6v6m0-6-9 9m7 0v6H5V6h6"/></symbol>
+        <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M5 20v-1a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v1"/></symbol>
+        <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+        <symbol id="i-file" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6zM14 3v5h4M9 13h6m-6 4h6"/></symbol>
+        <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4m-4 4 4-4 4 4M4 16v4h16v-4"/></symbol>
+        <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v12m-4-4 4 4 4-4M4 16v4h16v-4"/></symbol>
+        <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
+        <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3.5 2"/></symbol>
+        <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 7h16M4 17h16m-12-7V4m8 16v-6"/></symbol>
+        <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m7 10 5 5 5-5"/></symbol>
+        <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5 9-5Zm-9 9 9 5 9-5M3 16l9 5 9-5"/></symbol>
+        <symbol id="i-code" viewBox="0 0 24 24"><path d="m8 6-6 6 6 6m8-12 6 6-6 6m-3-15-2 18"/></symbol>
+        <symbol id="i-trend" viewBox="0 0 24 24"><path d="m3 17 6-6 4 4 7-8m-6 0h6v6"/></symbol>
+        <symbol id="i-pin" viewBox="0 0 24 24"><path d="M19 10c0 5-7 10-7 10s-7-5-7-10a7 7 0 0 1 14 0Z"/><circle cx="12" cy="10" r="2.5"/></symbol>
+    </svg>
+    <a class="skip-link" href="#main-content">Kalo te përmbajtja</a>
+    <header class="site-header">
+        <div class="container header-inner">
+            <a href="#ballina" class="brand" aria-label="Karriera Juaj, ballina">
+                <span class="brand-mark"><svg class="icon"><use href="#i-briefcase"/></svg></span>
+                <span>Karriera <span class="brand-accent">Juaj</span></span>
+            </a>
+            <nav class="main-nav" aria-label="Navigimi kryesor">
+                <a href="#shpalljet" data-nav="home"><svg class="icon"><use href="#i-briefcase"/></svg>Shpalljet</a>
+                <a href="#perputhjet" data-nav="matches"><svg class="icon"><use href="#i-sparkle"/></svg>Përputhjet</a>
+                <a href="#te-ruajturat" data-nav="saved"><svg class="icon"><use href="#i-bookmark"/></svg>Të ruajturat <span class="nav-count" id="saved-count" hidden></span></a>
+                <a href="#asistenti" data-nav="assistant"><svg class="icon"><use href="#i-file"/></svg>Aplikimi</a>
+            </nav>
+            <div class="header-actions">
+                <button class="button button-text" id="header-login" type="button">Hyr</button>
+                <button class="button button-primary" id="header-register" type="button">Regjistrohu <svg class="icon"><use href="#i-arrow"/></svg></button>
+                <a class="button button-outline" id="header-account" href="#profili" hidden><svg class="icon"><use href="#i-user"/></svg><span>Profili im</span></a>
+            </div>
+        </div>
+    </header>
 
-    <button onclick="alert('JavaScript works too!')">
-        Click me!
-    </button>
+    <main class="container" id="main-content">
+        <div id="home-view" data-view="home">
+            <section class="hero" aria-labelledby="hero-title">
+                <div class="hero-content">
+                    <p class="hero-kicker"><svg class="icon"><use href="#i-pin"/></svg> Mundësi pune në Kosovë</p>
+                    <h1 id="hero-title">Nga CV-ja te <span>puna e duhur.</span></h1>
+                    <p class="hero-description">Krahasoni CV-në tuaj me shpalljet në Kosovë dhe përgatitni aplikimin për pozitën që zgjidhni.</p>
+                    <form id="search-form" class="search-form" role="search">
+                        <label class="sr-only" for="search-input">Kërko shpallje pune</label>
+                        <svg class="icon"><use href="#i-search"/></svg>
+                        <input id="search-input" type="search" placeholder="Pozita, kategoria ose fjalë kyçe" maxlength="100">
+                        <button class="button button-primary" type="submit">Kërko <svg class="icon"><use href="#i-arrow"/></svg></button>
+                    </form>
+                </div>
+                <div class="hero-image" aria-hidden="true"><img src="/images/career-hero.png" alt="" width="1536" height="1024" fetchpriority="high"></div>
+            </section>
+
+            <nav class="career-workflow" aria-label="Hapat e aplikimit">
+                <a class="workflow-item" href="#profili"><span class="heading-icon"><svg class="icon"><use href="#i-file"/></svg></span><span><strong>CV-ja ime</strong><small id="hero-cv-status">Ngarkoni dhe kontrolloni CV-në</small></span><svg class="icon workflow-arrow"><use href="#i-arrow"/></svg></a>
+                <a class="workflow-item" href="#perputhjet"><span class="heading-icon"><svg class="icon"><use href="#i-sparkle"/></svg></span><span><strong>Përputhjet me CV-në</strong><small>Shihni arsyet dhe kërkesat që mungojnë</small></span><svg class="icon workflow-arrow"><use href="#i-arrow"/></svg></a>
+                <a class="workflow-item" href="#asistenti"><span class="heading-icon"><svg class="icon"><use href="#i-briefcase"/></svg></span><span><strong>Materialet e aplikimit</strong><small>Përgatitni letrën dhe përmirësoni CV-në</small></span><svg class="icon workflow-arrow"><use href="#i-arrow"/></svg></a>
+            </nav>
+
+            <section id="shpalljet" class="openings-section" aria-labelledby="openings-title">
+                <div class="section-heading">
+                    <div><h2 id="openings-title" tabindex="-1">Shpalljet e fundit</h2><p id="results-count" aria-live="polite">Duke ngarkuar shpalljet…</p></div>
+                    <div class="filters" aria-label="Filtro shpalljet">
+                        <label class="select-wrap"><svg class="icon"><use href="#i-sliders"/></svg><span class="sr-only">Kategoria</span><select id="category-filter"><option value="">Të gjitha kategoritë</option></select><svg class="icon chevron"><use href="#i-chevron"/></svg></label>
+                        <label class="select-wrap sort-select"><span class="sr-only">Renditja</span><select id="sort-filter"><option value="newest">Më të rejat</option><option value="oldest">Më të vjetrat</option><option value="title">Titulli A–Z</option><option value="match">Përputhja me CV-në</option></select><svg class="icon chevron"><use href="#i-chevron"/></svg></label>
+                    </div>
+                </div>
+                <div class="openings-grid">
+                    <div>
+                        <div id="job-list" class="job-list" aria-busy="true">
+                            <div class="loading-card" aria-hidden="true"></div><div class="loading-card" aria-hidden="true"></div>
+                        </div>
+                        <button type="button" class="button button-outline more-button" id="more-jobs" hidden>Shfaq më shumë <svg class="icon"><use href="#i-chevron"/></svg></button>
+                    </div>
+                    <aside class="home-aside" aria-label="Mjete për kërkimin e punës">
+                        <section class="ai-card" aria-labelledby="ai-card-title">
+                            <span class="ai-card-icon"><svg class="icon"><use href="#i-sparkle"/></svg></span>
+                            <h3 id="ai-card-title">Si lidhet kjo punë me CV-në tuaj?</h3>
+                            <p>Gjeni automatikisht shpalljet që përputhen më mirë me CV-në tuaj.</p>
+                            <a class="button ai-card-button" href="#perputhjet">Gjej përputhjet <svg class="icon"><use href="#i-arrow"/></svg></a>
+                        </section>
+                        <section class="category-card" id="category-card" hidden aria-labelledby="category-title">
+                            <h3 id="category-title">Kategoritë më aktive</h3>
+                            <div id="category-shortcuts"></div>
+                        </section>
+                    </aside>
+                </div>
+            </section>
+        </div>
+
+        <section class="subview" data-view="saved" hidden aria-labelledby="saved-title">
+            <div class="page-heading"><span class="heading-icon"><svg class="icon"><use href="#i-bookmark"/></svg></span><h1 id="saved-title" tabindex="-1">Shpalljet e ruajtura</h1><p>Kthehuni te mundësitë që ju interesojnë.</p></div>
+            <div class="job-list saved-list" id="saved-list"></div>
+        </section>
+
+        <section class="subview" data-view="matches" hidden aria-labelledby="matching-title">
+            <div class="page-heading"><span class="heading-icon"><svg class="icon"><use href="#i-sparkle"/></svg></span><h1 id="matching-title" tabindex="-1">Përputhjet me CV-në</h1><p>Gjeni punët më të përshtatshme për përvojën tuaj nga të gjitha shpalljet aktive.</p></div>
+            <form class="panel match-banner" id="match-form">
+                <div>
+                    <p id="match-readiness" class="match-readiness"></p>
+                    <p class="form-note">Kur nisni kërkimin, teksti i kontrolluar i CV-së dhe shpalljet më të afërta dërgohen te Gemini.</p>
+                </div>
+                <button type="submit" id="match-submit" class="button button-primary"><svg class="icon"><use href="#i-sparkle"/></svg> <span>Gjej përputhjet</span></button>
+                <p id="match-status" class="form-status" role="status" hidden></p>
+            </form>
+            <section class="panel result-panel match-panel" aria-labelledby="match-results-title">
+                <div class="match-heading"><h2 id="match-results-title" tabindex="-1">Punët e rekomanduara</h2><button id="download-matches" class="button button-outline" type="button" hidden>Shkarko analizën</button></div>
+                <p id="match-details" class="form-note" hidden></p>
+                <div id="match-results" class="match-results"></div>
+            </section>
+        </section>
+
+        <section class="subview" data-view="assistant" hidden aria-labelledby="assistant-title">
+            <div class="page-heading"><span class="heading-icon"><svg class="icon"><use href="#i-file"/></svg></span><h1 id="assistant-title" tabindex="-1">Përgatitja e aplikimit</h1><p>Përshtatni letrën motivuese dhe CV-në për një pozitë konkrete.</p></div>
+            <div class="dashboard-grid">
+                <form id="assistant-form" class="panel stack">
+                    <h2>Për çfarë keni nevojë?</h2>
+                    <label>Shpallja<select name="opening" id="assistant-opening" required><option value="">Zgjidhni një shpallje</option></select></label>
+                    <fieldset class="task-options">
+                        <legend>Si mund t’ju ndihmojë asistenti?</legend>
+                        <label><input type="radio" name="task" value="cover-letter" checked><span><svg class="icon"><use href="#i-briefcase"/></svg>Letër motivuese</span></label>
+                        <label><input type="radio" name="task" value="cv-advice"><span><svg class="icon"><use href="#i-file"/></svg>Sugjerime për CV-në</span></label>
+                        <label><input type="radio" name="task" value="summary"><span><svg class="icon"><use href="#i-file"/></svg>Përmbledhje e shpalljes</span></label>
+                        <label><input type="radio" name="task" value="interview"><span><svg class="icon"><use href="#i-user"/></svg>Pyetje interviste</span></label>
+                    </fieldset>
+                    <div class="match-controls" id="letter-options">
+                        <label>Gjuha<select name="language"><option value="sq">Shqip</option><option value="en">Anglisht</option></select></label>
+                        <label>Toni<select name="tone"><option value="professional">Profesional</option><option value="formal">Formal</option><option value="direct">I drejtpërdrejtë</option></select></label>
+                    </div>
+                    <label class="check-label"><input type="checkbox" id="assistant-use-cv" checked> Përdor tekstin e kontrolluar të CV-së</label>
+                    <label>Përvoja juaj <small>(opsionale)</small><textarea name="background" id="assistant-background" maxlength="700" rows="3" placeholder="P.sh. Kam punuar një vit në shërbimin ndaj klientit."></textarea></label>
+                    <p class="form-note">Gemini merr shpalljen, përvojën që shkruani dhe tekstin e kontrolluar të CV-së nëse është zgjedhur.</p>
+                    <button class="button button-primary" id="assistant-submit" type="submit"><svg class="icon"><use href="#i-sparkle"/></svg> Gjenero përgjigjen</button>
+                    <p id="assistant-status" class="form-status" role="status" hidden></p>
+                    <a id="assistant-review-link" class="button button-outline" href="#profili" hidden>Kontrollo CV-në</a>
+                </form>
+                <section class="panel result-panel" aria-labelledby="assistant-result-title">
+                    <h2 id="assistant-result-title">Përgjigjja e asistentit</h2>
+                    <div id="assistant-empty" class="result-empty"><span class="heading-icon"><svg class="icon"><use href="#i-sparkle"/></svg></span><p>Përgjigjja juaj do të shfaqet këtu.</p></div>
+                    <div id="assistant-result" class="prose" tabindex="0" hidden></div>
+                    <label id="letter-draft-label" class="draft-label" hidden>Redaktoni draftin<textarea id="letter-draft" rows="15"></textarea></label>
+                    <div class="inline-actions"><button id="copy-result" class="button button-outline" type="button" hidden>Kopjo tekstin</button><button id="download-draft" class="button button-outline" type="button" hidden>Shkarko draftin</button></div>
+                </section>
+            </div>
+        </section>
+
+        <section class="subview" data-view="profile" hidden aria-labelledby="profile-title">
+            <div class="page-heading"><span class="heading-icon"><svg class="icon"><use href="#i-user"/></svg></span><h1 id="profile-title" tabindex="-1">Profili im</h1><p>Menaxhoni të dhënat tuaja dhe dokumentin e aplikimit.</p></div>
+            <div id="profile-gate" class="panel empty-state" hidden><h2>Hyni për të parë profilin</h2><button type="button" class="button button-primary" data-login>Hyr në llogari</button></div>
+            <div class="dashboard-grid" id="profile-panels" hidden>
+                <form id="profile-form" class="panel stack">
+                    <h2>Të dhënat personale</h2>
+                    <label>Emri<input name="name" id="profile-name" autocomplete="name" maxlength="100" required></label>
+                    <label>Email<input id="profile-email" type="email" readonly></label>
+                    <button class="button button-primary" type="submit">Ruaj ndryshimet</button>
+                    <p id="profile-status" class="form-status" role="status" hidden></p>
+                    <button class="button button-outline logout-button" id="logout-button" type="button">Dil nga llogaria</button>
+                </form>
+                <section class="panel stack" aria-labelledby="cv-title">
+                    <h2 id="cv-title">CV-ja ime</h2>
+                    <div id="cv-meta" class="file-summary"><span class="heading-icon"><svg class="icon"><use href="#i-file"/></svg></span><span>Duke kontrolluar CV-në…</span></div>
+                    <form id="cv-form" class="stack">
+                        <label class="file-input">Zgjidhni një PDF ose DOCX<input name="cv_file" id="cv-input" type="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" required><small>Maksimumi 16 MB.</small></label>
+                        <button class="button button-primary" type="submit"><svg class="icon"><use href="#i-upload"/></svg> Ngarko CV-në</button>
+                    </form>
+                    <div id="cv-actions" class="inline-actions" hidden>
+                        <button class="button button-outline" id="cv-review" type="button"><svg class="icon"><use href="#i-check"/></svg> Kontrollo tekstin</button>
+                        <button class="button button-outline" id="cv-download" type="button"><svg class="icon"><use href="#i-download"/></svg> Shkarko</button>
+                        <button class="button button-danger" id="cv-delete" type="button">Fshi CV-në</button>
+                    </div>
+                    <p id="cv-status" class="form-status" role="status" hidden></p>
+                    <form id="cv-review-form" class="stack cv-review-form" hidden>
+                        <label>Teksti i CV-së<textarea id="cv-review-text" name="text" rows="10" maxlength="12000" required placeholder="Aftësitë, përvoja, arsimi dhe gjuhët"></textarea></label>
+                        <p class="form-note">Kontrolloni dhe korrigjoni tekstin e nxjerrë. Hiqni emrin, kontaktet dhe të dhënat private që s’ju duhen për analizën.</p>
+                        <button type="submit" class="button button-primary">Ruaj tekstin e kontrolluar</button>
+                        <p id="review-status" class="form-status" role="status" hidden></p>
+                        <a href="#perputhjet" class="button button-outline" id="review-matches" hidden>Gjej përputhjet <svg class="icon"><use href="#i-arrow"/></svg></a>
+                    </form>
+                </section>
+            </div>
+        </section>
+    </main>
+
+    <footer class="site-footer"><div class="container footer-inner"><a href="#ballina" class="brand"><span class="brand-mark"><svg class="icon"><use href="#i-briefcase"/></svg></span><span>Karriera <span class="brand-accent">Juaj</span></span></a><a href="#shpalljet">Shfleto shpalljet <svg class="icon"><use href="#i-arrow"/></svg></a></div></footer>
+
+    <dialog id="auth-dialog" class="dialog auth-dialog" aria-labelledby="auth-title">
+        <form id="auth-form" class="stack">
+            <button class="icon-button dialog-close" type="button" data-close aria-label="Mbyll"><svg class="icon"><use href="#i-close"/></svg></button>
+            <span class="heading-icon"><svg class="icon"><use href="#i-user"/></svg></span>
+            <h2 id="auth-title">Hyr në llogari</h2>
+            <label id="auth-name-label" hidden>Emri<input name="name" autocomplete="name" maxlength="100"></label>
+            <label>Email<input type="email" name="email" autocomplete="email" maxlength="254" required></label>
+            <label>Fjalëkalimi<input type="password" name="password" autocomplete="current-password" required></label>
+            <button class="button button-primary" id="auth-submit" type="submit">Hyr</button>
+            <p id="auth-status" class="form-status" role="status" hidden></p>
+            <p class="auth-switch"><span id="auth-switch-label">Nuk keni llogari?</span> <button type="button" id="auth-switch" class="text-link">Regjistrohu</button></p>
+        </form>
+    </dialog>
+
+    <dialog id="match-score-dialog" class="dialog job-dialog match-score-dialog" aria-labelledby="match-score-title">
+        <button class="icon-button dialog-close" type="button" data-close aria-label="Mbyll"><svg class="icon"><use href="#i-close"/></svg></button>
+        <h2 id="match-score-title" tabindex="-1"></h2>
+        <div class="match-overview">
+            <strong id="match-score-total" class="match-overview-score"></strong>
+            <div>
+                <p id="match-score-method" class="match-overview-label"></p>
+                <p id="match-requirements-count"></p>
+            </div>
+        </div>
+        <div id="match-requirement-groups" class="match-requirement-groups"></div>
+        <div class="match-dialog-actions">
+            <button id="match-score-opening" type="button" class="button button-primary">Shiko shpalljen</button>
+        </div>
+        <details id="match-score-calculation" class="match-score-calculation">
+            <summary>Si u llogarit përqindja</summary>
+            <p id="match-score-formula" class="match-calculation"></p>
+            <p id="match-score-summary" class="match-score-summary"></p>
+            <section id="match-score-gemini" class="match-score-section" hidden>
+                <p id="match-score-role"></p>
+                <p class="match-score-note">Kërkesat e domosdoshme vlejnë 2 pikë dhe ato të dëshirueshme 1 pikë. Dëshmia e pjesshme jep gjysmën e pikëve.</p>
+            </section>
+            <section id="match-score-keywords" class="match-score-section" aria-labelledby="match-keywords-title" hidden>
+                <h3 id="match-keywords-title">Fjalët kyçe sipas fushës</h3>
+                <p class="match-score-note">Rëndësi më të madhe kanë fjalët e rralla në shpallje. Gjuhët kanë peshë më të vogël. Pikët e shfaqura janë të rrumbullakosura.</p>
+                <ul id="match-score-fields" class="match-factor-list"></ul>
+            </section>
+            <ul id="match-score-requirements" class="match-factor-list"></ul>
+        </details>
+    </dialog>
+
+    <dialog id="job-dialog" class="dialog job-dialog" aria-labelledby="detail-title">
+        <button class="icon-button dialog-close" type="button" data-close aria-label="Mbyll"><svg class="icon"><use href="#i-close"/></svg></button>
+        <p id="detail-source" class="job-source"></p>
+        <h2 id="detail-title"></h2>
+        <p id="detail-category" class="tag" hidden></p>
+        <div id="detail-description" class="prose" tabindex="0"></div>
+        <div class="inline-actions detail-actions">
+            <a id="detail-link" class="button button-primary" target="_blank" rel="noopener noreferrer" hidden>Hap shpalljen origjinale <svg class="icon"><use href="#i-external"/></svg></a>
+            <button id="detail-save" class="button button-outline" type="button"><svg class="icon"><use href="#i-bookmark"/></svg><span>Ruaje</span></button>
+            <button id="detail-assistant" class="button button-outline" type="button"><svg class="icon"><use href="#i-file"/></svg> Përgatit aplikimin</button>
+        </div>
+    </dialog>
+
+    <dialog id="delete-cv-dialog" class="dialog auth-dialog" aria-labelledby="delete-title">
+        <form method="dialog" class="stack"><h2 id="delete-title">Ta fshijmë CV-në?</h2><p>Dokumenti hiqet nga profili juaj.</p><div class="inline-actions"><button class="button button-outline" value="cancel" autofocus>Anulo</button><button class="button button-danger" value="delete">Fshi CV-në</button></div></form>
+    </dialog>
+
+    <template id="job-card-template">
+        <article class="job-card">
+            <span class="job-icon"><svg class="icon"><use href="#i-briefcase"/></svg></span>
+            <div class="job-copy">
+                <p class="job-source"></p>
+                <h3><button type="button" class="job-title"></button></h3>
+                <p class="job-preview" hidden></p>
+                <div class="job-meta"><span class="tag"></span><span class="tag match-score" hidden></span><span class="job-date" hidden><svg class="icon"><use href="#i-clock"/></svg><span></span></span></div>
+            </div>
+            <button type="button" class="icon-button bookmark-button" aria-pressed="false"><svg class="icon"><use href="#i-bookmark"/></svg></button>
+        </article>
+    </template>
+    <p id="toast" class="toast" role="status" hidden></p>
 </body>
 </html>
